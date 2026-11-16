@@ -35,7 +35,7 @@ def build_exclude_patterns(exclude_patterns: list[str] | None = None, use_defaul
 
 
 def should_exclude(file_path: Path, patterns: list[str] | None = None) -> bool:
-    """Check whether a file should be excluded"""
+    """Check whether a file or any parent directory should be excluded"""
     if not patterns:
         return False
     
@@ -44,6 +44,9 @@ def should_exclude(file_path: Path, patterns: list[str] | None = None) -> bool:
             return True
         
         if fnmatch(str(file_path), pattern):
+            return True
+
+        if any(fnmatch(parent.name, pattern) for parent in file_path.parents):
             return True
         
     return False

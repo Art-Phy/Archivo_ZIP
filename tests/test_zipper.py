@@ -2,7 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-from archivo_zip.zipper import collect_files, compress_files, get_archive_name
+from archivo_zip.zipper import collect_files, compress_files, get_archive_name, should_exclude
 
 
 
@@ -141,3 +141,15 @@ def test_compress_recursive_directory_preserves_structure(tmp_path: Path) -> Non
         "project/docs/report.txt",
         "project/invoices/report.txt",
     ]
+
+
+def test_should_exclude_file_inside_excluded_directory():
+    file_path = Path("project/.venv/lib/python3.14/site-packages/example.py")
+
+    assert should_exclude(file_path, [".venv"]) is True
+
+
+def test_should_not_exclude_file_outside_excluded_directory():
+    file_path = Path("project/src/example.py")
+
+    assert should_exclude(file_path, [".venv"]) is False
