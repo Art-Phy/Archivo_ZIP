@@ -2,7 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-from archivo_zip.zipper import collect_files, compress_files, get_archive_name, should_exclude
+from archivo_zip.zipper import collect_files, compress_files, get_archive_name, should_exclude, build_exclude_patterns
 
 
 
@@ -153,3 +153,65 @@ def test_should_not_exclude_file_outside_excluded_directory():
     file_path = Path("project/src/example.py")
 
     assert should_exclude(file_path, [".venv"]) is False
+
+
+
+def test_build_exclude_patterns_with_python_profile():
+    patterns = build_exclude_patterns(profile="python")
+
+    assert ".venv" in patterns
+    assert ".git" in patterns
+    assert len(patterns) == len(set(patterns))
+
+
+
+def test_build_exclude_patterns_without_defaults():
+    patterns = build_exclude_patterns(
+        use_defaults=False,
+        profile="node",
+    )
+
+    assert "node_modules" in patterns
+    assert ".git" not in patterns
+
+
+
+def test_build_exclude_patterns_with_custom_patterns():
+    patterns = build_exclude_patterns(
+        exclude_patterns=["*.log"],
+        profile="python",
+    )
+
+    assert ".venv" in patterns
+    assert "*.log" in patterns
+
+
+
+def test_compress_files_with_python_profile(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+
+    source = project / "main.py"
+    source.write_text("print('Hello, Python!')")
+
+    venv = project / ".venv"
+    venv.mkdir()
+
+    dependency = venv / "dependency.py"
+    dependency.write_text("print('Dependency')")
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files(
+        [project],
+        output_zip,
+        recursive=True,
+        profile="python",
+    )
+
+    assert source in result.files
+    assert dependency not in result.files
+
+    with ZipFile(output_zip) as archive:
+        assert "project/main.py" in archive.namelist()
+        assert "project/.venv/dependency.py" not in archive.namelist()
