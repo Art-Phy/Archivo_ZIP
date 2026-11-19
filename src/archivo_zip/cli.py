@@ -6,6 +6,7 @@ import os
 import shlex
 from pathlib import Path
 
+from archivo_zip.profiles import COMPRESSION_PROFILES
 from archivo_zip.zipper import compress_files
 from archivo_zip.stats import CompressionStats, format_size
 from archivo_zip.interactive import (
@@ -134,7 +135,14 @@ def run_interactive_mode() -> bool:
 
 
 
-def run_cli_mode(files: list[str], output: str, recursive: bool = False, exclude_patterns: list[str] | None = None, use_default_excludes: bool = True) -> None:
+def run_cli_mode(
+    files: list[str],
+    output: str,
+    recursive: bool = False,
+    exclude_patterns: list[str] | None = None,
+    use_default_excludes: bool = True,
+    profile: str | None = None,
+) -> None:
     """Run CLI argument mode."""
     input_paths = [Path(file).expanduser().resolve() for file in files]
     output_zip = normalize_output_zip(output)
@@ -145,6 +153,7 @@ def run_cli_mode(files: list[str], output: str, recursive: bool = False, exclude
         recursive=recursive,
         exclude_patterns=exclude_patterns,
         use_default_excludes=use_default_excludes,
+        profile=profile,
     )
 
     print_results(
@@ -195,6 +204,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Disable built-in exclusion patterns."
     )
 
+    parser.add_argument(
+        "--profile",
+        choices=sorted(COMPRESSION_PROFILES),
+        default=None,
+        help="Compression profile with predefined exclusion patterns"
+    )
+
     return parser
 
 
@@ -221,7 +237,14 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.files and args.output:
-        run_cli_mode(args.files, args.output, recursive=args.recursive, exclude_patterns=args.exclude, use_default_excludes=not args.no_default_excludes)
+        run_cli_mode(
+            args.files, 
+            args.output, 
+            recursive=args.recursive, 
+            exclude_patterns=args.exclude, 
+            use_default_excludes=not args.no_default_excludes,
+            profile=args.profile,
+        )
     else:
         while True:
             continue_program = run_interactive_mode()

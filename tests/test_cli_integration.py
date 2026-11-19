@@ -2,6 +2,9 @@
 import subprocess
 import sys
 from pathlib import Path
+from zipfile import ZipFile
+
+from archivo_zip.cli import run_cli_mode
 
 
 
@@ -36,3 +39,31 @@ def test_cli_compress_file(tmp_path: Path) -> None:
 
     assert result.returncode == 0
     assert output_zip.exists()
+
+
+
+def test_cli_python_profile_excludes_venv(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+
+    source = project / "main.py"
+    source.write_text("print('Hello!')")
+
+    venv = project / ".venv"
+    venv.mkdir()
+
+    dependency = venv / "dependency.py"
+    dependency.write_text("print('Dependency')")
+
+    output_zip = tmp_path / "backup.zip"
+
+    run_cli_mode(
+        [str(project)],
+        str(output_zip),
+        recursive=True,
+        profile="python",
+    )
+
+    with ZipFile(output_zip) as archive:
+        assert "project/main.py" in archive.namelist()
+        assert "project/.venv/dependency.py" not in archive.namelist()

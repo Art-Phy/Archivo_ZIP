@@ -84,3 +84,56 @@ def test_print_statistics_shows_size_increase(capsys) -> None:
     assert "ZIP size:       120.0 B" in output
     assert "Size increase:  20.0%" in output
     assert "Space saved:" not in output
+
+
+
+import pytest
+
+from archivo_zip.cli import build_parser
+
+
+@pytest.mark.parametrize(
+    "profile",
+    ["general", "python", "node"],
+)
+def test_parser_accepts_compression_profiles(profile):
+    parser = build_parser()
+
+    args = parser.parse_args([
+        "project",
+        "-o",
+        "backup.zip",
+        "--profile",
+        profile,
+    ])
+
+    assert args.profile == profile
+
+
+
+def test_parser_defaults_to_no_profile():
+    parser = build_parser()
+
+    args = parser.parse_args([
+        "project",
+        "-o",
+        "backup.zip",
+    ])
+
+    assert args.profile is None
+
+
+
+def test_parser_rejects_unknown_profile():
+    parser = build_parser()
+
+    with pytest.raises(SystemExit) as exc_info:
+        parser.parse_args([
+            "project",
+            "-o",
+            "backup.zip",
+            "--profile",
+            "potato",
+        ])
+
+    assert exc_info.value.code == 2
