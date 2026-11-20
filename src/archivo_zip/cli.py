@@ -19,6 +19,7 @@ from archivo_zip.interactive import (
     confirm_compression,
     show_compression_summary,
     show_main_menu,
+    ask_compression_profile,
 )
 
 
@@ -93,6 +94,7 @@ def run_interactive_mode() -> bool:
     
     recursive = False
     use_default_excludes = True
+    profile = "general"
 
     if option == "1":
         input_paths = [ask_single_path("File path")]
@@ -101,6 +103,7 @@ def run_interactive_mode() -> bool:
         input_paths = [ask_single_path("Folder path")]
         recursive = ask_recursive_option()
         use_default_excludes = ask_default_excludes()
+        profile = ask_compression_profile()
 
     elif option == "3":
         input_paths = ask_multiple_files()
@@ -116,6 +119,7 @@ def run_interactive_mode() -> bool:
         output=str(output_zip),
         recursive=recursive,
         default_excludes=use_default_excludes,
+        profile=profile,
     )
 
     if not confirm_compression():
@@ -127,6 +131,7 @@ def run_interactive_mode() -> bool:
         output_zip,
         recursive=recursive,
         use_default_excludes=use_default_excludes,
+        profile=profile,
     )
 
     print_results(input_paths, result.files, output_zip)

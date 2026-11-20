@@ -5,7 +5,6 @@ import shlex
 from pathlib import Path
 
 
-
 def show_main_menu() -> str:
     """Display the main interactive menu and return the selected option"""
     valid_options = {"1", "2", "3", "4"}
@@ -55,6 +54,31 @@ def ask_default_excludes() -> bool:
     return ask_yes_no("Use recommended exclusions?")
 
 
+def ask_compression_profile() -> str:
+    """Ask the user to select a compression profile"""
+    profiles = {
+        "1": "general",
+        "2": "python",
+        "3": "node",
+    }
+
+    while True:
+        print("\nSelect compression profile:\n")
+        print("1) General")
+        print("2) Python")
+        print("3) Node.js\n")
+
+        option = input("Option [1]: ").strip()
+
+        if not option:
+            return "general"
+
+        if option in profiles:
+            return profiles[option]
+
+        print("\nInvalid option. Please choose 1, 2 or 3.\n")
+
+
 
 def confirm_compression() -> bool:
     """Ask the user to confirm the compression"""
@@ -67,6 +91,7 @@ def show_compression_summary(
     output: str,
     recursive: bool,
     default_excludes: bool,
+    profile: str = "general",
 ) -> None:
     """Display a compression summary."""
 
@@ -78,6 +103,7 @@ def show_compression_summary(
     print(f"Output: {output}")
     print(f"Recursive: {'Yes' if recursive else 'No'}")
     print(f"Default exclusions: {'Yes' if default_excludes else 'No'}")
+    print(f"Profile: {profile.capitalize()}")
 
     print("\n=================================\n")
 
