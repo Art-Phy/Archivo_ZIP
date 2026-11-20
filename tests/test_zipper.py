@@ -215,3 +215,44 @@ def test_compress_files_with_python_profile(tmp_path):
     with ZipFile(output_zip) as archive:
         assert "project/main.py" in archive.namelist()
         assert "project/.venv/dependency.py" not in archive.namelist()
+
+
+
+def test_python_profile_without_default_excludes(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+
+    source = project / "main.py"
+    source.write_text("print('Hello!')")
+
+    git_dir = project / ".git"
+    git_dir.mkdir()
+    git_file = git_dir / "config"
+    git_file.write_text("[core]")
+
+    venv = project / ".venv"
+    venv.mkdir()
+    dependency = venv / "dependency.py"
+    dependency.write_text("print('Dependency')")
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files(
+        [project],
+        output_zip,
+        recursive=True,
+        profile="python",
+        use_default_excludes=False,
+    )
+
+    assert source in result.files
+    assert git_file in result.files
+    assert dependency not in result.files
+
+    with ZipFile(output_zip) as archive:
+        names = archive.namelist()
+
+        assert "project/main.py" in names
+        assert "project/.git/config" in names
+        assert "project/.venv/dependency.py" not in names
+    
