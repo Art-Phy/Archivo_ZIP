@@ -72,7 +72,7 @@ def print_results(input_paths: list[Path], compressed_files: list[Path], output_
     for file_path in compressed_files:
         print(f"✅ Added: {file_path}")
 
-    missing_files = [path for path in input_paths if not path.is_file()]
+    missing_files = [path for path in input_paths if not path.exists()]
 
     for file_path in missing_files:
         print(f"File not found: {file_path}")

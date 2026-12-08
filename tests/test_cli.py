@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-from archivo_zip.cli import build_parser, normalize_output_zip, print_statistics
+from archivo_zip.cli import build_parser, normalize_output_zip, print_statistics, print_results
 from archivo_zip.stats import CompressionStats
 
 
@@ -137,3 +137,23 @@ def test_parser_rejects_unknown_profile():
         ])
 
     assert exc_info.value.code == 2
+
+
+
+def test_print_results_does_not_report_existing_directory_as_missing(
+    tmp_path, capsys
+):
+    source = tmp_path / "project"
+    source.mkdir()
+
+    file_path = source / "main.py"
+    file_path.write_text("print('Hello!')")
+
+    output_zip = tmp_path / "project.zip"
+
+    print_results([source], [file_path], output_zip)
+
+    output = capsys.readouterr().out
+
+    assert "File not found:" not in output
+    assert "Compression completed successfully." in output
