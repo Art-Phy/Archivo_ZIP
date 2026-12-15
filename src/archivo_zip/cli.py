@@ -222,6 +222,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def print_statistics(stats: CompressionStats) -> None:
     """Display compression statistics"""
+
+    if stats.files_count == 0:
+            return
+
     print("\nCompression statistics:")
     print(f"Files:          {stats.files_count}")
     print(f"Original size:  {format_size(stats.original_size)}")

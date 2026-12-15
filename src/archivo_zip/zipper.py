@@ -142,6 +142,16 @@ def compress_files(
     
     patterns = build_exclude_patterns(exclude_patterns, use_defaults=use_default_excludes, profile=profile)
     files_to_compress = collect_files(input_paths, recursive=recursive, exclude_patterns=patterns)
+    if not files_to_compress:
+        return CompressionResult(
+            files=[],
+            stats=CompressionStats(
+                files_count=0,
+                original_size=0,
+                compressed_size=0,
+                elapsed_time=0.0,
+            ),
+        )
     original_size = sum(file_path.stat().st_size for file_path in files_to_compress)
 
     output_zip.parent.mkdir(parents=True, exist_ok=True)

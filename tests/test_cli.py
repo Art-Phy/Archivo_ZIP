@@ -157,3 +157,17 @@ def test_print_results_does_not_report_existing_directory_as_missing(
 
     assert "File not found:" not in output
     assert "Compression completed successfully." in output
+
+
+
+def test_print_statistics_skips_empty_compression(capsys):
+    stats = CompressionStats(
+        files_count=0,
+        original_size=0,
+        compressed_size=0,
+        elapsed_time=0.0,
+    )
+
+    print_statistics(stats)
+
+    assert capsys.readouterr().out == ""
