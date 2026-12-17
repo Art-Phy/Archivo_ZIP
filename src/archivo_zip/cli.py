@@ -221,17 +221,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def print_statistics(stats: CompressionStats) -> None:
-    """Display compression statistics"""
+    """Display compression statistics."""
 
     if stats.files_count == 0:
-            return
+        return
 
     print("\nCompression statistics:")
     print(f"Files:          {stats.files_count}")
     print(f"Original size:  {format_size(stats.original_size)}")
     print(f"ZIP size:       {format_size(stats.compressed_size)}")
 
-    if stats.compressed_size <= stats.original_size:
+    if stats.original_size == 0:
+        print("Size increase:  N/A (original size is zero)")
+    elif stats.compressed_size <= stats.original_size:
         print(f"Space saved:    {stats.compression_ratio:.1f}%")
     else:
         print(f"Size increase:  {stats.size_change_percentage:.1f}%")

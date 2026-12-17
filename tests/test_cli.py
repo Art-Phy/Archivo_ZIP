@@ -171,3 +171,24 @@ def test_print_statistics_skips_empty_compression(capsys):
     print_statistics(stats)
 
     assert capsys.readouterr().out == ""
+
+
+
+def test_print_statistics_with_zero_original_size(capsys):
+    stats = CompressionStats(
+        files_count=1,
+        original_size=0,
+        compressed_size=120,
+        elapsed_time=0.01,
+    )
+
+    print_statistics(stats)
+
+    output = capsys.readouterr().out
+
+    assert "Files:          1" in output
+    assert "Original size:  0.0 B" in output
+    assert "ZIP size:       120.0 B" in output
+    assert "Size increase:  N/A (original size is zero)" in output
+    assert "Time:" in output
+    assert "%" not in output

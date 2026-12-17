@@ -317,3 +317,23 @@ def test_compress_files_preserves_existing_zip_when_no_files_are_valid(tmp_path)
 
     assert result.files == []
     assert output_zip.read_bytes() == original_content
+
+
+
+def test_compress_zero_byte_file(tmp_path):
+    source = tmp_path / "__init__.py"
+    source.touch()
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files([source], output_zip)
+
+    assert output_zip.exists()
+    assert result.files == [source]
+    assert result.stats.files_count == 1
+    assert result.stats.original_size == 0
+    assert result.stats.compressed_size > 0
+
+    with ZipFile(output_zip) as archive:
+        assert "__init__.py" in archive.namelist()
+        assert archive.read("__init__.py") == b""
