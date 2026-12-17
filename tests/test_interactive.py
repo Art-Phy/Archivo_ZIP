@@ -6,6 +6,7 @@ from archivo_zip.interactive import (
     show_compression_summary,
     show_main_menu,
     confirm_compression,
+    ask_compression_profile,
 )
 
 
@@ -49,3 +50,60 @@ def test_confirm_compression_accepts_yes() -> None:
 def test_confirm_compression_accepts_no() -> None:
     with patch("builtins.input", return_value="n"):
         assert confirm_compression() is False
+
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    ("option", "expected"),
+    [
+        ("1", "general"),
+        ("2", "python"),
+        ("3", "node"),
+    ],
+)
+def test_ask_compression_profile_valid_options(monkeypatch, option, expected):
+    monkeypatch.setattr("builtins.input", lambda _: option)
+
+    assert ask_compression_profile() == expected
+
+
+def test_ask_compression_profile_defaults_to_general(monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda _: "")
+
+    assert ask_compression_profile() == "general"
+
+
+def test_ask_compression_profile_retries_invalid_option(monkeypatch):
+    answers = iter(["potato", "2"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+
+    assert ask_compression_profile() == "python"
+
+
+def test_compression_summary_displays_profile(capsys):
+    show_compression_summary(
+        source="project",
+        output="project.zip",
+        recursive=True,
+        default_excludes=True,
+        profile="python",
+    )
+
+    output = capsys.readouterr().out
+
+    assert "Profile: Python" in output
+
+
+def test_compression_summary_defaults_to_general(capsys):
+    show_compression_summary(
+        source="project",
+        output="project.zip",
+        recursive=True,
+        default_excludes=True,
+    )
+
+    output = capsys.readouterr().out
+
+    assert "Profile: General" in output

@@ -2,7 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile
 
-from archivo_zip.zipper import collect_files, compress_files, get_archive_name
+from archivo_zip.zipper import collect_files, compress_files, get_archive_name, should_exclude, build_exclude_patterns
 
 
 
@@ -141,3 +141,199 @@ def test_compress_recursive_directory_preserves_structure(tmp_path: Path) -> Non
         "project/docs/report.txt",
         "project/invoices/report.txt",
     ]
+
+
+def test_should_exclude_file_inside_excluded_directory():
+    file_path = Path("project/.venv/lib/python3.14/site-packages/example.py")
+
+    assert should_exclude(file_path, [".venv"]) is True
+
+
+def test_should_not_exclude_file_outside_excluded_directory():
+    file_path = Path("project/src/example.py")
+
+    assert should_exclude(file_path, [".venv"]) is False
+
+
+
+def test_build_exclude_patterns_with_python_profile():
+    patterns = build_exclude_patterns(profile="python")
+
+    assert ".venv" in patterns
+    assert ".git" in patterns
+    assert len(patterns) == len(set(patterns))
+
+
+
+def test_build_exclude_patterns_without_defaults():
+    patterns = build_exclude_patterns(
+        use_defaults=False,
+        profile="node",
+    )
+
+    assert "node_modules" in patterns
+    assert ".git" not in patterns
+
+
+
+def test_build_exclude_patterns_with_custom_patterns():
+    patterns = build_exclude_patterns(
+        exclude_patterns=["*.log"],
+        profile="python",
+    )
+
+    assert ".venv" in patterns
+    assert "*.log" in patterns
+
+
+
+def test_compress_files_with_python_profile(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+
+    source = project / "main.py"
+    source.write_text("print('Hello, Python!')")
+
+    venv = project / ".venv"
+    venv.mkdir()
+
+    dependency = venv / "dependency.py"
+    dependency.write_text("print('Dependency')")
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files(
+        [project],
+        output_zip,
+        recursive=True,
+        profile="python",
+    )
+
+    assert source in result.files
+    assert dependency not in result.files
+
+    with ZipFile(output_zip) as archive:
+        assert "project/main.py" in archive.namelist()
+        assert "project/.venv/dependency.py" not in archive.namelist()
+
+
+
+def test_python_profile_without_default_excludes(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+
+    source = project / "main.py"
+    source.write_text("print('Hello!')")
+
+    git_dir = project / ".git"
+    git_dir.mkdir()
+    git_file = git_dir / "config"
+    git_file.write_text("[core]")
+
+    venv = project / ".venv"
+    venv.mkdir()
+    dependency = venv / "dependency.py"
+    dependency.write_text("print('Dependency')")
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files(
+        [project],
+        output_zip,
+        recursive=True,
+        profile="python",
+        use_default_excludes=False,
+    )
+
+    assert source in result.files
+    assert git_file in result.files
+    assert dependency not in result.files
+
+    with ZipFile(output_zip) as archive:
+        names = archive.namelist()
+
+        assert "project/main.py" in names
+        assert "project/.git/config" in names
+        assert "project/.venv/dependency.py" not in names
+
+
+
+def test_compress_files_does_not_create_zip_for_missing_files(tmp_path):
+    source = tmp_path / "missing.txt"
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files([source], output_zip)
+
+    assert result.files == []
+    assert result.stats.files_count == 0
+    assert result.stats.original_size == 0
+    assert result.stats.compressed_size == 0
+    assert not output_zip.exists()
+
+
+
+def test_compress_files_does_not_create_zip_for_empty_directory(tmp_path):
+    source = tmp_path / "empty"
+    source.mkdir()
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files(
+        [source],
+        output_zip,
+        recursive=True,
+    )
+
+    assert result.files == []
+    assert not output_zip.exists()
+
+
+
+def test_compress_files_does_not_create_zip_when_all_files_are_excluded(tmp_path):
+    source = tmp_path / "example.pyc"
+    source.write_bytes(b"example")
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files([source], output_zip)
+
+    assert result.files == []
+    assert not output_zip.exists()
+
+
+
+def test_compress_files_preserves_existing_zip_when_no_files_are_valid(tmp_path):
+    output_zip = tmp_path / "archive.zip"
+
+    with ZipFile(output_zip, "w") as archive:
+        archive.writestr("original.txt", "Original content")
+
+    original_content = output_zip.read_bytes()
+
+    result = compress_files(
+        [tmp_path / "missing.txt"],
+        output_zip,
+    )
+
+    assert result.files == []
+    assert output_zip.read_bytes() == original_content
+
+
+
+def test_compress_zero_byte_file(tmp_path):
+    source = tmp_path / "__init__.py"
+    source.touch()
+
+    output_zip = tmp_path / "archive.zip"
+
+    result = compress_files([source], output_zip)
+
+    assert output_zip.exists()
+    assert result.files == [source]
+    assert result.stats.files_count == 1
+    assert result.stats.original_size == 0
+    assert result.stats.compressed_size > 0
+
+    with ZipFile(output_zip) as archive:
+        assert "__init__.py" in archive.namelist()
+        assert archive.read("__init__.py") == b""
