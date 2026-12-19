@@ -7,6 +7,7 @@ from tqdm import tqdm
 from fnmatch import fnmatch
 from time import perf_counter
 
+from archivo_zip.profiles import get_profile_patterns
 from archivo_zip.stats import CompressionResult, CompressionStats
 
 
@@ -20,22 +21,29 @@ DEFAULT_EXCLUDE_PATTERNS = [
 
 
 
-def build_exclude_patterns(exclude_patterns: list[str] | None = None, use_defaults: bool = True) -> list[str]:
-    """Build final exclusion pattern list"""
+def build_exclude_patterns(
+    exclude_patterns: list[str] | None = None, 
+    use_defaults: bool = True,
+     profile: str | None = None,
+) -> list[str]:
+    """Build exclusion patterns from default, profile and custom patterns"""
     patterns: list[str] = []
 
     if use_defaults:
         patterns.extend(DEFAULT_EXCLUDE_PATTERNS)
 
+    if profile is not None:
+        patterns.extend(get_profile_patterns(profile))
+
     if exclude_patterns:
         patterns.extend(exclude_patterns)
 
-    return patterns
+    return list(dict.fromkeys(patterns))
 
 
 
 def should_exclude(file_path: Path, patterns: list[str] | None = None) -> bool:
-    """Check whether a file should be excluded"""
+    """Check whether a file or any parent directory should be excluded"""
     if not patterns:
         return False
     
@@ -44,6 +52,9 @@ def should_exclude(file_path: Path, patterns: list[str] | None = None) -> bool:
             return True
         
         if fnmatch(str(file_path), pattern):
+            return True
+
+        if any(fnmatch(parent.name, pattern) for parent in file_path.parents):
             return True
         
     return False
@@ -108,7 +119,14 @@ def get_archive_name(file_path: Path, input_paths: list[Path], recursive: bool=F
 
 
 
-def compress_files(input_paths: list[Path], output_zip: Path, recursive: bool = False, exclude_patterns: list[str] | None = None, use_default_excludes: bool = True) -> CompressionResult:
+def compress_files(
+    input_paths: list[Path], 
+    output_zip: Path, 
+    recursive: bool = False, 
+    exclude_patterns: list[str] | None = None, 
+    use_default_excludes: bool = True,
+    profile: str | None = None,
+) -> CompressionResult:
     """
     Compress valid files into a ZIP archive.
 
@@ -122,8 +140,18 @@ def compress_files(input_paths: list[Path], output_zip: Path, recursive: bool = 
     """
     compressed_files: list[Path] = []
     
-    patterns = build_exclude_patterns(exclude_patterns, use_defaults=use_default_excludes)
+    patterns = build_exclude_patterns(exclude_patterns, use_defaults=use_default_excludes, profile=profile)
     files_to_compress = collect_files(input_paths, recursive=recursive, exclude_patterns=patterns)
+    if not files_to_compress:
+        return CompressionResult(
+            files=[],
+            stats=CompressionStats(
+                files_count=0,
+                original_size=0,
+                compressed_size=0,
+                elapsed_time=0.0,
+            ),
+        )
     original_size = sum(file_path.stat().st_size for file_path in files_to_compress)
 
     output_zip.parent.mkdir(parents=True, exist_ok=True)

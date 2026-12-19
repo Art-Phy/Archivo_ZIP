@@ -5,6 +5,39 @@ Todos los cambios relevantes de este proyecto serán documentados aquí.
 
 ---
 
+### [1.9.0] - 19.12.2026
+
+#### Added
+- Predefined compression profiles: General, Python and Node.js.
+- New `profiles.py` module for compression profile management.
+- New `--profile` CLI argument for selecting compression profiles.
+- Interactive compression profile selection when compressing directories.
+- Python profile for excluding virtual environments, caches and generated files.
+- Node.js profile for excluding dependencies, build artifacts and generated directories.
+- Support for combining compression profiles with default and custom exclusion patterns.
+- Compression profile information in the interactive confirmation summary.
+- Automated tests for profile validation, CLI integration and interactive profile selection.
+- Regression tests for directory exclusions, empty compression operations and zero-byte files.
+
+#### Changed
+- Centralized exclusion pattern management.
+- Automatic removal of duplicate exclusion patterns.
+- Improved directory exclusion handling.
+- Improved compression result reporting.
+- Default exclusions can be disabled independently of compression profile exclusions.
+- Compression statistics are now displayed only when at least one valid file has been compressed.
+- Expanded automated test suite from 33 to 68 tests.
+
+#### Fixed
+- Files inside excluded directories are now correctly excluded from compression.
+- Existing directories are no longer incorrectly reported as missing files.
+- Empty ZIP archives are no longer created when no valid files are available for compression.
+- Existing ZIP archives are no longer overwritten when no valid files are available for compression.
+- Compression statistics no longer display misleading percentages when the original size is zero.
+- Valid zero-byte files remain supported and can be compressed successfully.
+
+---
+
 ### [1.8.0] - 31.08.2026
 
 #### Added

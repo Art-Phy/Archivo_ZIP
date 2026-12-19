@@ -6,6 +6,7 @@ import os
 import shlex
 from pathlib import Path
 
+from archivo_zip.profiles import COMPRESSION_PROFILES
 from archivo_zip.zipper import compress_files
 from archivo_zip.stats import CompressionStats, format_size
 from archivo_zip.interactive import (
@@ -18,6 +19,7 @@ from archivo_zip.interactive import (
     confirm_compression,
     show_compression_summary,
     show_main_menu,
+    ask_compression_profile,
 )
 
 
@@ -70,7 +72,7 @@ def print_results(input_paths: list[Path], compressed_files: list[Path], output_
     for file_path in compressed_files:
         print(f"✅ Added: {file_path}")
 
-    missing_files = [path for path in input_paths if not path.is_file()]
+    missing_files = [path for path in input_paths if not path.exists()]
 
     for file_path in missing_files:
         print(f"File not found: {file_path}")
@@ -92,6 +94,7 @@ def run_interactive_mode() -> bool:
     
     recursive = False
     use_default_excludes = True
+    profile = "general"
 
     if option == "1":
         input_paths = [ask_single_path("File path")]
@@ -100,6 +103,7 @@ def run_interactive_mode() -> bool:
         input_paths = [ask_single_path("Folder path")]
         recursive = ask_recursive_option()
         use_default_excludes = ask_default_excludes()
+        profile = ask_compression_profile()
 
     elif option == "3":
         input_paths = ask_multiple_files()
@@ -115,6 +119,7 @@ def run_interactive_mode() -> bool:
         output=str(output_zip),
         recursive=recursive,
         default_excludes=use_default_excludes,
+        profile=profile,
     )
 
     if not confirm_compression():
@@ -126,6 +131,7 @@ def run_interactive_mode() -> bool:
         output_zip,
         recursive=recursive,
         use_default_excludes=use_default_excludes,
+        profile=profile,
     )
 
     print_results(input_paths, result.files, output_zip)
@@ -134,7 +140,14 @@ def run_interactive_mode() -> bool:
 
 
 
-def run_cli_mode(files: list[str], output: str, recursive: bool = False, exclude_patterns: list[str] | None = None, use_default_excludes: bool = True) -> None:
+def run_cli_mode(
+    files: list[str],
+    output: str,
+    recursive: bool = False,
+    exclude_patterns: list[str] | None = None,
+    use_default_excludes: bool = True,
+    profile: str | None = None,
+) -> None:
     """Run CLI argument mode."""
     input_paths = [Path(file).expanduser().resolve() for file in files]
     output_zip = normalize_output_zip(output)
@@ -145,6 +158,7 @@ def run_cli_mode(files: list[str], output: str, recursive: bool = False, exclude
         recursive=recursive,
         exclude_patterns=exclude_patterns,
         use_default_excludes=use_default_excludes,
+        profile=profile,
     )
 
     print_results(
@@ -195,18 +209,31 @@ def build_parser() -> argparse.ArgumentParser:
         help="Disable built-in exclusion patterns."
     )
 
+    parser.add_argument(
+        "--profile",
+        choices=sorted(COMPRESSION_PROFILES),
+        default=None,
+        help="Compression profile with predefined exclusion patterns"
+    )
+
     return parser
 
 
 
 def print_statistics(stats: CompressionStats) -> None:
-    """Display compression statistics"""
+    """Display compression statistics."""
+
+    if stats.files_count == 0:
+        return
+
     print("\nCompression statistics:")
     print(f"Files:          {stats.files_count}")
     print(f"Original size:  {format_size(stats.original_size)}")
     print(f"ZIP size:       {format_size(stats.compressed_size)}")
 
-    if stats.compressed_size <= stats.original_size:
+    if stats.original_size == 0:
+        print("Size increase:  N/A (original size is zero)")
+    elif stats.compressed_size <= stats.original_size:
         print(f"Space saved:    {stats.compression_ratio:.1f}%")
     else:
         print(f"Size increase:  {stats.size_change_percentage:.1f}%")
@@ -221,7 +248,14 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.files and args.output:
-        run_cli_mode(args.files, args.output, recursive=args.recursive, exclude_patterns=args.exclude, use_default_excludes=not args.no_default_excludes)
+        run_cli_mode(
+            args.files, 
+            args.output, 
+            recursive=args.recursive, 
+            exclude_patterns=args.exclude, 
+            use_default_excludes=not args.no_default_excludes,
+            profile=args.profile,
+        )
     else:
         while True:
             continue_program = run_interactive_mode()

@@ -1,7 +1,7 @@
 
 from pathlib import Path
 
-from archivo_zip.cli import build_parser, normalize_output_zip, print_statistics
+from archivo_zip.cli import build_parser, normalize_output_zip, print_statistics, print_results
 from archivo_zip.stats import CompressionStats
 
 
@@ -84,3 +84,111 @@ def test_print_statistics_shows_size_increase(capsys) -> None:
     assert "ZIP size:       120.0 B" in output
     assert "Size increase:  20.0%" in output
     assert "Space saved:" not in output
+
+
+
+import pytest
+
+from archivo_zip.cli import build_parser
+
+
+@pytest.mark.parametrize(
+    "profile",
+    ["general", "python", "node"],
+)
+def test_parser_accepts_compression_profiles(profile):
+    parser = build_parser()
+
+    args = parser.parse_args([
+        "project",
+        "-o",
+        "backup.zip",
+        "--profile",
+        profile,
+    ])
+
+    assert args.profile == profile
+
+
+
+def test_parser_defaults_to_no_profile():
+    parser = build_parser()
+
+    args = parser.parse_args([
+        "project",
+        "-o",
+        "backup.zip",
+    ])
+
+    assert args.profile is None
+
+
+
+def test_parser_rejects_unknown_profile():
+    parser = build_parser()
+
+    with pytest.raises(SystemExit) as exc_info:
+        parser.parse_args([
+            "project",
+            "-o",
+            "backup.zip",
+            "--profile",
+            "potato",
+        ])
+
+    assert exc_info.value.code == 2
+
+
+
+def test_print_results_does_not_report_existing_directory_as_missing(
+    tmp_path, capsys
+):
+    source = tmp_path / "project"
+    source.mkdir()
+
+    file_path = source / "main.py"
+    file_path.write_text("print('Hello!')")
+
+    output_zip = tmp_path / "project.zip"
+
+    print_results([source], [file_path], output_zip)
+
+    output = capsys.readouterr().out
+
+    assert "File not found:" not in output
+    assert "Compression completed successfully." in output
+
+
+
+def test_print_statistics_skips_empty_compression(capsys):
+    stats = CompressionStats(
+        files_count=0,
+        original_size=0,
+        compressed_size=0,
+        elapsed_time=0.0,
+    )
+
+    print_statistics(stats)
+
+    assert capsys.readouterr().out == ""
+
+
+
+def test_print_statistics_with_zero_original_size(capsys):
+    stats = CompressionStats(
+        files_count=1,
+        original_size=0,
+        compressed_size=120,
+        elapsed_time=0.01,
+    )
+
+    print_statistics(stats)
+
+    output = capsys.readouterr().out
+
+    assert "Files:          1" in output
+    assert "Original size:  0.0 B" in output
+    assert "ZIP size:       120.0 B" in output
+    assert "Size increase:  N/A (original size is zero)" in output
+    assert "Time:" in output
+    assert "%" not in output
